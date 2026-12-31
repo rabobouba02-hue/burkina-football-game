@@ -30,12 +30,68 @@ jobs:
           java-version: '21'
 
       - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
+        with:
+          accept-android-sdk-licenses: false
+          log-accepted-android-sdk-licenses: false
+          packages: ''
 
-      - name: Install Android SDK 36 components
+      - name: Accept Android SDK licenses and install SDK components
+        shell: bash
         run: |
-          yes | sdkmanager --licenses > /dev/null 2>&1 || true
-          sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          export ANDROID_HOME="$SDK_ROOT"
+          export ANDROID_SDK_ROOT="$SDK_ROOT"
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT" >> "$GITHUB_ENV"
+
+          java -version
+          echo "Available cmdline-tools:"
+          ls -la "$SDK_ROOT/cmdline-tools" 2>/dev/null || true
+
+          # Always prefer cmdline-tools/latest or the highest versioned sdkmanager (avoid legacy 16.0)
+          SDKMANAGER=""
+          if [ -x "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" ]; then
+            SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          else
+            LATEST_DIR="$(find "$SDK_ROOT/cmdline-tools" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' 2>/dev/null | grep -E '^[0-9]+(\.[0-9]+)*$' | sort -V | tail -n 1 || true)"
+            if [ -n "$LATEST_DIR" ] && [ -x "$SDK_ROOT/cmdline-tools/$LATEST_DIR/bin/sdkmanager" ]; then
+              SDKMANAGER="$SDK_ROOT/cmdline-tools/$LATEST_DIR/bin/sdkmanager"
+            fi
+          fi
+          if [ -z "$SDKMANAGER" ]; then
+            SDKMANAGER="$(command -v sdkmanager || true)"
+          fi
+          if [ -z "$SDKMANAGER" ]; then
+            echo "sdkmanager introuvable sur PATH ni dans $SDK_ROOT/cmdline-tools"
+            exit 1
+          fi
+          echo "Using sdkmanager: $SDKMANAGER"
+          "$SDKMANAGER" --version
+
+          # Accept all Android SDK licenses safely (avoid pipefail error from `yes` SIGPIPE)
+          set +o pipefail
+          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses > /dev/null || true
+          set -o pipefail
+
+          # Install only missing SDK packages required by Capacitor 8 (API 36) and AGP 8.13.0 (build-tools 35.0.0)
+          MISSING=()
+          [ -d "$SDK_ROOT/platform-tools" ] || MISSING+=("platform-tools")
+          [ -d "$SDK_ROOT/platforms/android-36" ] || MISSING+=("platforms;android-36")
+          [ -d "$SDK_ROOT/build-tools/35.0.0" ] || MISSING+=("build-tools;35.0.0")
+          [ -d "$SDK_ROOT/build-tools/36.0.0" ] || MISSING+=("build-tools;36.0.0")
+
+          if [ ${#MISSING[@]} -gt 0 ]; then
+            echo "Installing missing SDK packages: ${MISSING[*]}"
+            "$SDKMANAGER" --sdk_root="$SDK_ROOT" "${MISSING[@]}"
+          else
+            echo "All required Android SDK packages are already installed."
+          fi
+
+          echo "Installed platforms:"
+          ls -1 "$SDK_ROOT/platforms" 2>/dev/null || true
+          echo "Installed build-tools:"
+          ls -1 "$SDK_ROOT/build-tools" 2>/dev/null || true
 
       - name: Install npm dependencies
         run: |
