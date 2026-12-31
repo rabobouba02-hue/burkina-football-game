@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Burkina Football</string>
+    <string name="title_activity_main">Burkina Football</string>
+    <string name="package_name">bf.br.burkinafootball</string>
+    <string name="custom_url_scheme">bf.br.burkinafootball</string>
+</resources>

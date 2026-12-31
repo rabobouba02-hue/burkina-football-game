@@ -1,0 +1,6 @@
+{
+  "name": "BURKINA FOOTBALL GAME",
+  "description": "Jeu de football 3D style Dream League Soccer mettant à l'honneur les Étalons du Burkina Faso, le Stade du 4-Août et le championnat national.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
